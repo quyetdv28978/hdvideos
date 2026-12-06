@@ -1,5 +1,5 @@
 {
- "bat": true,
+ "bat": false,
  "gio": [
   "06:30",
   "11:30",
@@ -14,7 +14,7 @@
  "vieneu_voice": "⭐ Mai Anh — Nữ · Bắc · Phong cách tin tức",
  "rate": 20,
  "nen_am": true,
- "tg_chat": "6016773257",
+ "tg_chat": "",
  "da_chay": [
   "2026-12-03 06:30",
   "2026-12-04 06:30",

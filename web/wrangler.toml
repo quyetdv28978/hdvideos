@@ -4,7 +4,7 @@ compatibility_date = "2025-01-01"
 workers_dev = true
 
 [vars]
-REPO = "kenhgt247/hdvideos"
+REPO = "quyetdv28978/hdvideos"
 
 # Máy chủ trung gian gọi AI đặt ở Mỹ (Gemini/Claude không nhận yêu cầu từ một số nơi như Hồng Kông)
 [[durable_objects.bindings]]
