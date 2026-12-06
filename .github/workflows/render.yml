@@ -1,7 +1,11 @@
 name: Dung video
-run-name: "job ${{ inputs.job_id }}"
+run-name: "job ${{ inputs.job_id || 'push' }}"
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "jobs/*.json"
   workflow_dispatch:
     inputs:
       job_id:
@@ -72,19 +76,29 @@ jobs:
             || { echo "Khong tai duoc mo hinh do sau, ban tin dung do sau uoc luong"; rm -f engine/models/depth_small.onnx; }
 
       - name: Dung video
+        id: prep
         env:
           JOB: ${{ inputs.job }}
+          INPUT_JOB_ID: ${{ inputs.job_id }}
           PEXELS_KEY: ${{ secrets.PEXELS_KEY }}
           PIXABAY_KEY: ${{ secrets.PIXABAY_KEY }}
         run: |
-          printf '%s' "$JOB" > job.json
+          if [ -n "$JOB" ]; then
+            JOB_ID="$INPUT_JOB_ID"
+            printf '%s' "$JOB" > job.json
+          else
+            JF=$(ls -t jobs/*.json | head -n 1)
+            JOB_ID=$(basename "$JF" .json)
+            cp "$JF" job.json
+          fi
+          echo "job_id=$JOB_ID" >> "$GITHUB_OUTPUT"
           ~/venv/bin/python render.py job.json out
 
       - name: Dua video len
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
-          JOB_ID: ${{ inputs.job_id }}
+          JOB_ID: ${{ steps.prep.outputs.job_id || inputs.job_id }}
         run: |
           [ -f out/info.json ] || echo '{"ok": false, "error": "Máy dựng bị dừng giữa chừng."}' > out/info.json
           TAG="job-$JOB_ID"
