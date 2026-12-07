@@ -3955,10 +3955,10 @@ def render(script_text, opts, progress=lambda msg, frac: None):
                     '-map', '[a]', '-ar', '48000', '-ac', '2', mixed])
             audio_src = mixed
         norm_wav = os.path.join(tmp, 'audio_norm.wav')
-        if _amthanh.loudnorm(ffmpeg_exe(), audio_src, norm_wav, lufs=-14.0, tp=-1.5):
+        if _amthanh.loudnorm(ffmpeg_exe(), audio_src, norm_wav, lufs=-14.0, tp=-2.0):
             audio_src = norm_wav
         run_ff(['-i', joined, '-i', audio_src, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac',
-                '-b:a', '192k', '-ar', '48000', '-ac', '2', '-shortest', '-movflags', '+faststart', tmp_out])
+                '-b:a', '256k', '-ar', '48000', '-ac', '2', '-shortest', '-movflags', '+faststart', tmp_out])
         os.replace(tmp_out, out_path)
         progress('Xong!', 1.0)
         return out_path

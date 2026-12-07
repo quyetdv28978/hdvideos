@@ -157,8 +157,8 @@ def place(track, clip, t, sr, gain):
     track[s:e] += clip[:e - s] * gain
 
 
-def loudnorm(ffmpeg, src, dst, lufs=-14.0, tp=-1.5):
-    """Chuẩn âm lượng hai lượt (đo rồi chỉnh, TP <= -1.0 dBTP) → 48 kHz stereo. Lỗi thì trả False để dùng bản thường."""
+def loudnorm(ffmpeg, src, dst, lufs=-14.0, tp=-2.0):
+    """Chuẩn âm lượng hai lượt (đo rồi chỉnh TP=-2.0 bù overshoot AAC để đầu ra MP4 luôn <= -1.0 dBTP) → 48 kHz stereo."""
     try:
         r = subprocess.run([ffmpeg, '-hide_banner', '-nostats', '-i', src, '-af', f'loudnorm=I={lufs}:TP={tp}:LRA=11:print_format=json',
                             '-f', 'null', '-'], capture_output=True, text=True, timeout=180)
