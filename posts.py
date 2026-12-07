@@ -44,8 +44,8 @@ def _tag(s):
 
 
 def make_posts(script, name='', hotline='', credit='', fmt='doc', brand=None):
-    """brand: thông tin lĩnh vực (ten, slogan, hashtag). None = Du Học Hải Dương như cũ."""
-    dh = not brand
+    """brand: thông tin lĩnh vực (ten, slogan, hashtag). Không dùng thương hiệu Du Học Hải Dương."""
+    brand = brand or {'ten': 'Mổ Xẻ Thiết Bị', 'slogan': 'Giải mã cơ chế quanh ta', 'hashtag': '#moxethietbi #khoahoc #kienthuc #suthatthuvi'}
     lines = [l.rstrip() for l in (script or '').replace('\r', '').split('\n') if l.strip()]
     lines = [l for l in lines if not l.strip().startswith('===') and not l.lower().startswith('đọc:')]
     rows = []
@@ -72,24 +72,13 @@ def make_posts(script, name='', hotline='', credit='', fmt='doc', brand=None):
         else:
             points.append(('pt', r['say'] or r['screen']))
     points = points[:10]
-    full = ' ' + _norm(script) + ' '
-    if dh:
-        tags = ['#duhochaiduong']
-        for keys, tg in TAGS:
-            if any(k in full for k in keys):
-                tags += [t for t in tg if t not in tags]
-        tags += ['#duhoc', '#tuvanduhoc']
-        sign, icon = 'Du Học Hải Dương – Định Hướng Tương Lai', '🏫'
-    else:
-        tags = [_tag(brand.get('ten', ''))]
-        for t in re.findall(r'#\w+', brand.get('hashtag', '') or ''):
-            if t.lower() not in tags:
-                tags.append(t.lower())
-        sign = (brand.get('ten') or '') + ((' – ' + brand['slogan']) if brand.get('slogan') else '')
-        icon = '🏠'
-    hl = ('📞 Hotline/Zalo: ' + hotline.strip()) if (hotline or '').strip() else '📩 Inbox fanpage để được tư vấn miễn phí'
-    if not (hotline or '').strip() and 'inbox' in _norm(cta):
-        hl = ''
+    tags = [_tag(brand.get('ten', ''))] if brand.get('ten') else []
+    for t in re.findall(r'#\w+', brand.get('hashtag', '') or ''):
+        if t.lower() not in tags:
+            tags.append(t.lower())
+    sign = (brand.get('ten') or '') + ((' – ' + brand['slogan']) if brand.get('slogan') else '')
+    icon = '🔧'
+    hl = ('📞 Hotline/Zalo: ' + hotline.strip()) if (hotline or '').strip() else ''
     cr = ('\n\n🎵 ' + credit) if credit else ''
 
     fb = '🔥 ' + _sentence(hook) + '\n\n'

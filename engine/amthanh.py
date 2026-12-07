@@ -157,13 +157,15 @@ def place(track, clip, t, sr, gain):
     track[s:e] += clip[:e - s] * gain
 
 
-def loudnorm(ffmpeg, src, dst, lufs=-14.0):
-    """Chuẩn âm lượng hai lượt (đo rồi chỉnh) → AAC 48 kHz stereo. Lỗi thì trả False để dùng bản thường."""
+def loudnorm(ffmpeg, src, dst, lufs=-14.0, tp=-1.5):
+    """Chuẩn âm lượng hai lượt (đo rồi chỉnh, TP <= -1.0 dBTP) → 48 kHz stereo. Lỗi thì trả False để dùng bản thường."""
     try:
-        r = subprocess.run([ffmpeg, '-hide_banner', '-nostats', '-i', src, '-af', f'loudnorm=I={lufs}:TP=-1.5:LRA=11:print_format=json',
+        r = subprocess.run([ffmpeg, '-hide_banner', '-nostats', '-i', src, '-af', f'loudnorm=I={lufs}:TP={tp}:LRA=11:print_format=json',
                             '-f', 'null', '-'], capture_output=True, text=True, timeout=180)
         j = json.loads(re.findall(r'\{[^{}]*"input_i"[^{}]*\}', r.stderr)[-1])
-        af = (f"loudnorm=I={lufs}:TP=-1.5:LRA=11:measured_I={j['input_i']}:measured_TP={j['input_tp']}:"
+        if j.get('input_i') in ('-inf', 'inf', None):
+            return False
+        af = (f"loudnorm=I={lufs}:TP={tp}:LRA=11:measured_I={j['input_i']}:measured_TP={j['input_tp']}:"
               f"measured_LRA={j['input_lra']}:measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true")
         r2 = subprocess.run([ffmpeg, '-y', '-hide_banner', '-loglevel', 'error', '-i', src, '-af', af, '-ar', '48000', '-ac', '2', dst],
                             capture_output=True, text=True, timeout=180)

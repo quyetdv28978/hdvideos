@@ -19,35 +19,11 @@ def slug(s):
 
 
 def lv_logo(lv, lvc, out_dir):
-    """Logo của lĩnh vực: assets/lv/<lv>/logo.png; chưa có thì tự vẽ logo chữ từ tên thương hiệu."""
-    if lv == 'duhoc' or not lvc:
-        return os.path.join(HERE, 'engine', 'assets', 'logo.png')
+    """Logo riêng của lĩnh vực: chỉ nhận assets/lv/<lv>/logo.png hợp lệ (tuyệt đối không dùng logo Du Học Hải Dương / Ngói Nano One)."""
+    if not lv or lv in ('none', 'khong', 'duhoc', 'ngoi'):
+        return None
     p = os.path.join(HERE, 'engine', 'assets', 'lv', lv, 'logo.png')
-    if os.path.exists(p):
-        return p
-    from PIL import Image, ImageDraw
-    ten = (lvc.get('ten') or lv).upper()
-    words, lines = ten.split(), []
-    for w in words:                                   # chia 2 dòng cho gọn
-        if lines and len(lines[-1]) + len(w) < max(8, len(ten) // 2 + 1):
-            lines[-1] += ' ' + w
-        else:
-            lines.append(w)
-    f = E.font(120)
-    sizes = [f.getbbox(t, stroke_width=2) for t in lines]
-    W = max(b[2] - b[0] for b in sizes) + 80
-    H = sum(b[3] - b[1] for b in sizes) + 40 * len(lines) + 40
-    im = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    d.rounded_rectangle((0, 0, W - 1, H - 1), 50, fill=(255, 255, 255, 255), outline=(25, 70, 170, 255), width=10)
-    y = 40
-    for t, b in zip(lines, sizes):
-        d.text(((W - (b[2] - b[0])) / 2 - b[0], y - b[1]), t, font=f, fill=(200, 60, 30) if y > 40 else (25, 70, 170),
-               stroke_width=2, stroke_fill=(200, 60, 30) if y > 40 else (25, 70, 170))
-        y += b[3] - b[1] + 40
-    out = os.path.join(out_dir, 'logo_chu.png')
-    im.save(out)
-    return out
+    return p if os.path.exists(p) else None
 
 
 def log(msg, frac=None):
@@ -64,10 +40,10 @@ def main():
         import tintuc
         tintuc.main(job, out_dir, slug)
         return
-    if job.get('kind') == 'ngam':         # video Ngẫm: nhân vật vẽ bằng code
-        import ngam
-        ngam.main(job, out_dir, slug)
-        return
+    if job.get('kind') == 'ngam':         # cấm dùng nhân vật ông Tư / bé Bin mặc định (#3478)
+        with open(os.path.join(out_dir, 'info.json'), 'w', encoding='utf-8') as fh:
+            json.dump({'ok': False, 'error': 'Đã khoá chế độ Ngẫm mặc định (cấm dùng nhân vật ông Tư/bé Bin theo #3478).'}, fh, ensure_ascii=False)
+        raise SystemExit(1)
     if job.get('kind') == 'bantin':       # bản tin nhiều tin (ngang hoặc dọc)
         import bantin
         bantin.main(job, out_dir, slug)
@@ -77,37 +53,34 @@ def main():
             'by': job.get('by', ''), 'script': job.get('script', '')[:3000],
             'tpl': job.get('tpl', ''), 'ab': job.get('ab', ''), 'abg': job.get('abg', ''), 'batch': job.get('batch', '')}
 
-    # ---- lĩnh vực (du học / ngói màu / ...): logo, chữ trên bút, kho hình, hotline riêng
-    lv = re.sub(r'[^a-z0-9_]', '', job.get('lv') or '') or 'duhoc'
+    # ---- lĩnh vực (mặc định: moxe / không logo; cấm logo Du Học Hải Dương, Ngói Nano One và ảnh thật)
+    raw_lv = re.sub(r'[^a-z0-9_]', '', job.get('lv') or '')
+    lv = 'moxe' if raw_lv in ('', 'none', 'khong', 'duhoc', 'ngoi') else raw_lv
     try:
         lvs = json.load(open(os.path.join(HERE, 'engine', 'linhvuc.json'), encoding='utf-8'))
     except Exception:
         lvs = {}
-    lvc = lvs.get(lv) or {}
+    lvc = lvs.get(lv) or lvs.get('moxe') or {}
     info['lv'] = lv
-    E.PEN_TEXT = None
+    E.PEN_TEXT = (lvc.get('but') or '').strip()
     E.KHO_LV = None
     E.CHAR_LV = None
-    # Mỗi ngày một trường: dùng kho ảnh thật của trường này (ưu tiên trước kho chung)
-    tr = re.sub(r'[^a-z0-9_]', '', job.get('truong') or '')
-    trd = os.path.join(HERE, 'engine', 'assets', 'truong', tr) if tr else ''
-    E.KHO_TRUONG = trd if tr and os.path.isdir(trd) else None
-    info['truong'] = tr
-    if lv != 'duhoc' and os.path.isdir(os.path.join(HERE, 'engine', 'assets', 'lv', lv, 'nhanvat')):
+    E.KHO_TRUONG = None
+    E.CHAR_OVERRIDE = None
+    info['truong'] = ''
+    if lv not in ('duhoc', 'ngoi') and os.path.isdir(os.path.join(HERE, 'engine', 'assets', 'lv', lv, 'nhanvat')):
         E.CHAR_LV = os.path.join(HERE, 'engine', 'assets', 'lv', lv, 'nhanvat')
-    if lv != 'duhoc' and lvc:
-        E.PEN_TEXT = lvc.get('but') if lvc.get('but') is not None else lvc.get('ten', '')
-        E.KHO_LV = os.path.join(HERE, 'engine', 'assets', re.sub(r'[^a-z0-9_]', '', lvc.get('kho') or 'kho_' + lv))
+    kho_name = re.sub(r'[^a-z0-9_]', '', lvc.get('kho') or '')
+    if kho_name and kho_name not in ('kho', 'kho_ngoi'):
+        E.KHO_LV = os.path.join(HERE, 'engine', 'assets', kho_name)
 
     voice = job.get('voice') or 'vieneu_nam'
     character = job.get('character') or 'auto'
     opts = {'rate': int(job.get('rate') or 0), 'auto': bool(job.get('auto', True)),
             'label': (job.get('label') or '').strip() or None,
             'hotline': (job.get('hotline') or '').strip() or (lvc.get('hotline') or '').strip() or None,
-            'logo': lv_logo(lv, lvc, out_dir),
+            'logo': lv_logo(lv, lvc, out_dir) if job.get('logo', False) else None,
             'out_path': os.path.join(out_dir, 'video.mp4'), 'cover_path': os.path.join(out_dir, 'bia.jpg')}
-    if not job.get('logo', True):
-        opts['logo'] = None
     E.STROKE = job.get('stroke', True) is not False
     E.REVEAL = job.get('reveal') if job.get('reveal') in ('quet', 'loang') else 'net'
     E.CharItem._cache.clear()
@@ -148,9 +121,6 @@ def main():
     clone = os.path.basename(job.get('clone') or '')
     clone_src = os.path.join(HERE, 'engine', 'assets', 'giong', clone) if clone else ''
 
-    who = re.sub(r'[^a-z0-9_]', '', job.get('who') or '')
-    if who and os.path.isdir(os.path.join(HERE, 'engine', 'assets', 'nhanvat_rieng', who)):
-        E.CHAR_OVERRIDE = os.path.join(HERE, 'engine', 'assets', 'nhanvat_rieng', who)
     gender = 'chi' if voice in ('vieneu_nu', 'hoaimy') else 'anh'
     if voice.startswith('vieneu') and job.get('vieneu_voice'):
         lab = E.norm(job['vieneu_voice'])
@@ -211,7 +181,7 @@ def main():
         info['ok'] = True
         try:
             from posts import make_posts
-            info['posts'] = make_posts(job.get('script', ''), name, (job.get('hotline') or lvc.get('hotline') or ''), info.get('credit', ''), info.get('fmt', 'doc'), lvc if lv != 'duhoc' else None)
+            info['posts'] = make_posts(job.get('script', ''), name, (job.get('hotline') or lvc.get('hotline') or ''), info.get('credit', ''), info.get('fmt', 'doc'), lvc or None)
         except Exception as e:
             print('Không soạn được bài đăng:', e)
         info['seconds'] = int(time.time() - t0)

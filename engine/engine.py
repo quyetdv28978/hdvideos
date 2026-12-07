@@ -7,9 +7,11 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 try:
     import stroke as _stroke
+    import amthanh as _amthanh
 except Exception:                     # chạy từ thư mục khác
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import stroke as _stroke
+    import amthanh as _amthanh
 STROKE = True        # True = vẽ từng nét như người thật; False = quét nhanh (kiểu cũ)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -496,7 +498,7 @@ CHAR_LV = None         # thư mục nhân vật của lĩnh vực (vd assets/lv/
 
 
 def char_path(gender, pose):
-    for d in ((CHAR_LV, CHAR_OVERRIDE, NV_DIR) if CHAR_LV else (CHAR_OVERRIDE, NV_DIR)):
+    for d in ((CHAR_LV, NV_DIR) if CHAR_LV else (NV_DIR,)):
         if d:
             p = os.path.join(d, '%s_%s.png' % (gender, pose))
             if os.path.exists(p):
@@ -890,12 +892,11 @@ def kho_index():
     if _kho['mtime'] != mt:
         idx = {}
         chung = _kho_chung() if KHO_LV else None
-        dirs = [KHO_DIR] + ([KHO_LV] if KHO_LV and os.path.isdir(KHO_LV) else []) + \
-            ([KHO_TRUONG] if KHO_TRUONG and os.path.isdir(KHO_TRUONG) else [])
+        dirs = [KHO_DIR] + ([KHO_LV] if KHO_LV and os.path.isdir(KHO_LV) else [])
         for d in dirs:
             for f in sorted(os.listdir(d)):
                 ext = os.path.splitext(f)[1].lower()
-                if (ext == '.png' or (d == KHO_TRUONG and ext in ('.jpg', '.jpeg'))) and not f.startswith('_'):
+                if ext == '.png' and not f.startswith('_'):
                     if d == KHO_DIR and chung is not None and f not in chung:
                         continue
                     idx[norm(re.sub(r'[_\-]+', ' ', os.path.splitext(f)[0]))] = os.path.join(d, f)
@@ -2700,7 +2701,7 @@ def warp_r(it, r):
     return 1.0
 
 
-PEN_TEXT = None      # None: bút gốc (Du Học Hải Dương); chuỗi: in chữ này lên bút trắng (lĩnh vực khác)
+PEN_TEXT = ''        # '': bút trắng trơn (không dùng bút gốc Du Học Hải Dương); chuỗi khác rỗng: in chữ lên thân bút
 PEN_COLOR = (25, 70, 170)
 
 
@@ -2737,15 +2738,18 @@ class Renderer:
                 self.hand_c, self.tip_c, self.shadow_c = self._load_hand('hand_to')
             except Exception:
                 self.hand_c = None
-        lg = load_logo(logo_path if logo_path and os.path.exists(logo_path) else os.path.join(ASSETS, 'logo.png'))
-        lw = LAY['logo_w']
-        self.logo_small = scaled(lg, lw)
-        if self.logo_small.height > lw:
-            self.logo_small = lg.resize((int(lg.width * lw / lg.height), lw), Image.LANCZOS)
-        bw, bh = LAY['big_logo']
-        self.logo_big = scaled(lg, bw)
-        if self.logo_big.height > bh:
-            self.logo_big = lg.resize((int(lg.width * bh / lg.height), bh), Image.LANCZOS)
+        self.logo_small = self.logo_big = None
+        bad_logo = os.path.abspath(os.path.join(ASSETS, 'logo.png'))
+        if logo_path and os.path.exists(logo_path) and os.path.abspath(logo_path) != bad_logo:
+            lg = load_logo(logo_path)
+            lw = LAY['logo_w']
+            self.logo_small = scaled(lg, lw)
+            if self.logo_small.height > lw:
+                self.logo_small = lg.resize((int(lg.width * lw / lg.height), lw), Image.LANCZOS)
+            bw, bh = LAY['big_logo']
+            self.logo_big = scaled(lg, bw)
+            if self.logo_big.height > bh:
+                self.logo_big = lg.resize((int(lg.width * bh / lg.height), bh), Image.LANCZOS)
         self.paper = make_paper(bg or 'trang')
         self.subs = bool(subs)
         self.sub_style = 'noibat' if subs == 'noibat' else 'thuong'
@@ -2764,9 +2768,9 @@ class Renderer:
     def _load_hand(name):
         hj = json.load(open(os.path.join(ASSETS, name + '.json')))
         pen = hj.get('pen')
-        if PEN_TEXT is not None and pen and os.path.exists(os.path.join(ASSETS, name + '_trang.png')):
+        if pen and os.path.exists(os.path.join(ASSETS, name + '_trang.png')):
             im = Image.open(os.path.join(ASSETS, name + '_trang.png')).convert('RGBA')
-            if PEN_TEXT.strip():
+            if PEN_TEXT and PEN_TEXT.strip():
                 im = _pen_label(im, pen, PEN_TEXT.strip().upper())
         else:
             im = Image.open(os.path.join(ASSETS, name + '.png')).convert('RGBA')
@@ -2954,7 +2958,7 @@ class Renderer:
                     poses[i] = 'chi'
                     budget -= 1
         for i, sc in enumerate(scenes):
-            logo_end = any('logo' in tags for _, tags in sc['lines'])
+            logo_end = (self.logo_big is not None) and any('logo' in tags for _, tags in sc['lines'])
             pose = poses[i] if not (poses[i] and not logo_end and scene_kind(sc) == 'vs') else None
             if self.trans == 'bay' and sc.get('keep') and i > 0:    # trong cùng góc bảng: người dẫn đã đứng ở trang đầu
                 pose = None
@@ -2965,7 +2969,7 @@ class Renderer:
             else:
                 LCX, LMAXW = LAY['col_full']
             snap = None
-            nxt_logo_any = i + 1 < len(scenes) and any('logo' in tg for _, tg in scenes[i + 1]['lines'])
+            nxt_logo_any = (self.logo_big is not None) and i + 1 < len(scenes) and any('logo' in tg for _, tg in scenes[i + 1]['lines'])
             chain = self.trans == 'bang' and i > 0 and not logo_end     # bảng liền: cảnh cũ thu nhỏ lên trên, vẽ tiếp bên dưới
             if (sc.get('keep') or chain) and plans and not plans[-1]['logo_end'] and self.trans != 'bay':
                 snap = self._snapshot(plans[-1], big=chain and not sc.get('keep'))
@@ -3034,7 +3038,7 @@ class Renderer:
             last = i == len(scenes) - 1
             tr = ERASE
             if self.trans == 'bay':                            # camera bay: lướt trong góc bảng, bay giữa các góc
-                nxt_logo = i + 1 < len(scenes) and any('logo' in tg for _, tg in scenes[i + 1]['lines'])
+                nxt_logo = (self.logo_big is not None) and i + 1 < len(scenes) and any('logo' in tg for _, tg in scenes[i + 1]['lines'])
                 nxt_cont = i + 1 < len(scenes) and scenes[i + 1].get('keep') and not nxt_logo
                 tr = 2.6 if (nxt_logo and i >= 2) else 0.8 if nxt_cont else 2.1
             if not last:
@@ -3225,7 +3229,7 @@ class Renderer:
         return f
 
     def _paint(self, f, pl, t):
-        if pl['logo_end']:
+        if pl['logo_end'] and self.logo_big is not None:
             k = eo((t - 0.1) / 0.6)
             if k > 0:
                 lg = with_alpha(self.logo_big, k)
@@ -3359,8 +3363,15 @@ class Renderer:
         g = self._compose(allp[:i + 1] + [nxt], cx, cy, vs, special=(nxt, nxt_ink), dim=dim)
         return self._overlay(g, pl, prog)
 
+    def _top_bar(self):
+        if self.logo_small is not None:
+            return LAY['logo_xy'][1] + self.logo_small.height + 8
+        if self.label is not None:
+            return LAY['label_y'] + self.label.height + 8
+        return 0
+
     def _overlay(self, g, pl, prog):
-        if not pl['logo_end']:
+        if self.logo_small is not None and not pl['logo_end']:
             g.paste(self.logo_small, LAY['logo_xy'], self.logo_small)
         if self.label is not None:
             g.paste(self.label, (W - LAY['label_r'] - self.label.width, LAY['label_y']), self.label)
@@ -3595,7 +3606,7 @@ class Renderer:
                 hw, hh = W / (2 * z), H / (2 * z)
                 if ub[2] - ub[0] <= 2 * hw:
                     zx = min(max(zx, ub[2] - hw), ub[0] + hw)
-                tb = (LAY['logo_xy'][1] + self.logo_small.height + 8) / z     # dải logo trên cùng bị phủ giấy
+                tb = self._top_bar() / z     # dải logo/nhãn trên cùng bị phủ giấy
                 if ub[3] - ub[1] <= 2 * hh - tb:
                     zy = min(max(zy, ub[3] - hh), ub[1] + hh - tb)
                 zx, zy = min(max(zx, hw), W - hw), min(max(zy, hh), H - hh)
@@ -3609,9 +3620,10 @@ class Renderer:
         if z > 1.0005:                                   # camera phóng nhẹ (logo, nhãn, thanh tiến độ đứng yên)
             hw, hh = W / (2 * z), H / (2 * z)          # phép biến đổi lẻ điểm ảnh: không giật từng 1px
             f = f.transform((W, H), Image.AFFINE, (1 / z, 0, zx - hw, 0, 1 / z, zy - hh), resample=Image.BILINEAR)
-            top = LAY['logo_xy'][1] + self.logo_small.height + 8
-            f.paste(self.paper.crop((0, 0, W, top)), (0, 0))
-        if not pl['logo_end']:
+            top = self._top_bar()
+            if top > 0:
+                f.paste(self.paper.crop((0, 0, W, top)), (0, 0))
+        if self.logo_small is not None and not pl['logo_end']:
             lg = with_alpha(self.logo_small, eo(t / 0.4) if first else 1.0)
             f.paste(lg, LAY['logo_xy'], lg)
         if self.label is not None:
@@ -3638,9 +3650,10 @@ class Renderer:
         if dx < W:
             g.paste(f.crop((dx, 0, W, H)), (0, 0))
             g.paste(self.paper.crop((W - dx, 0, W, H)), (W - dx, 0))
-        top = LAY['logo_xy'][1] + self.logo_small.height + 8
-        g.paste(self.paper.crop((0, 0, W, top)), (0, 0))
-        if not pl['logo_end']:
+        top = self._top_bar()
+        if top > 0:
+            g.paste(self.paper.crop((0, 0, W, top)), (0, 0))
+        if self.logo_small is not None and not pl['logo_end']:
             g.paste(self.logo_small, LAY['logo_xy'], self.logo_small)
         if self.label is not None:
             g.paste(self.label, (W - LAY['label_r'] - self.label.width, LAY['label_y']), self.label)
@@ -3769,8 +3782,10 @@ def make_cover(scenes, opts, path):
         bw, bh = (W * 0.4, H * 0.72) if wide else (W * 0.86, H * 0.86 - total_h - H * 0.16)
         k = min(bw / pic.width, bh / pic.height)
         pic = pic.resize((max(1, int(pic.width * k)), max(1, int(pic.height * k))), Image.LANCZOS) if k > 0 else None
+    has_logo = bool(opts.get('logo') and os.path.exists(opts['logo']) and
+                    os.path.abspath(opts['logo']) != os.path.abspath(os.path.join(ASSETS, 'logo.png')))
     gap = H * 0.035
-    logo_h = H * (0.1 if not wide else 0.14)
+    logo_h = H * (0.1 if not wide else 0.14) if has_logo else 0
     if wide or not pic:
         ty = logo_h + max(0, (H - logo_h - total_h) / 2 - H * 0.03)
     else:                                         # khổ dọc: cụm chữ + hình nằm giữa
@@ -3798,7 +3813,7 @@ def make_cover(scenes, opts, path):
         else:
             px, py = (W - pic.width) / 2, ty + total_h + gap
         im.alpha_composite(pic, (int(px), int(py)))
-    if opts.get('logo'):
+    if has_logo:
         try:
             lg = scaled(load_logo(opts['logo']), min(W, H) * 0.2)
             im.alpha_composite(lg, (int(W * 0.04), int(H * 0.02)))
@@ -3917,20 +3932,24 @@ def render(script_text, opts, progress=lambda msg, frac: None):
             mix_into_wav(narr, fx_track(plans, rate_hz, float(opts.get('fx_vol', 1.0))), duck_amt=0.25)
 
         tmp_out = out_path + '.dang-tao.mp4'
+        audio_src = narr
         music = opts.get('music')
         if music and os.path.exists(music):
             vol = max(0, min(100, int(opts.get('music_vol', 12)))) / 100.0
             fade_st = max(0, wav_dur(narr) - 1.5)
-            run_ff(['-i', joined, '-i', narr, '-stream_loop', '-1', '-i', music, '-filter_complex',
-                    '[1:a]asplit=2[n1][n2];'
-                    '[2:a]volume=%.3f,afade=t=out:st=%.2f:d=1.5[m];'
+            mixed = os.path.join(tmp, 'mix.wav')
+            run_ff(['-i', narr, '-stream_loop', '-1', '-i', music, '-filter_complex',
+                    '[0:a]asplit=2[n1][n2];'
+                    '[1:a]volume=%.3f,afade=t=out:st=%.2f:d=1.5[m];'
                     '[m][n1]sidechaincompress=threshold=0.02:ratio=8:attack=20:release=400[md];'
                     '[n2][md]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]' % (vol * 1.6, fade_st),
-                    '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k',
-                    '-shortest', '-movflags', '+faststart', tmp_out])
-        else:
-            run_ff(['-i', joined, '-i', narr, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac',
-                    '-b:a', '192k', '-shortest', '-movflags', '+faststart', tmp_out])
+                    '-map', '[a]', '-ar', '48000', '-ac', '2', mixed])
+            audio_src = mixed
+        norm_wav = os.path.join(tmp, 'audio_norm.wav')
+        if _amthanh.loudnorm(ffmpeg_exe(), audio_src, norm_wav, lufs=-14.0, tp=-1.5):
+            audio_src = norm_wav
+        run_ff(['-i', joined, '-i', audio_src, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac',
+                '-b:a', '192k', '-ar', '48000', '-ac', '2', '-shortest', '-movflags', '+faststart', tmp_out])
         os.replace(tmp_out, out_path)
         progress('Xong!', 1.0)
         return out_path
