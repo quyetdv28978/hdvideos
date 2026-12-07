@@ -25,6 +25,8 @@ jobs:
     steps:
       - name: Lay ma nguon
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - name: Cai Python
         uses: actions/setup-python@v5
@@ -87,7 +89,8 @@ jobs:
             JOB_ID="$INPUT_JOB_ID"
             printf '%s' "$JOB" > job.json
           else
-            JF=$(git diff-tree --no-commit-id --name-only -r HEAD -- 'jobs/*.json' | while read -r f; do [ -f "$f" ] && echo "$f" && break; done)
+            JF=$(git diff --name-only HEAD~1 HEAD -- 'jobs/*.json' 2>/dev/null | while read -r f; do [ -f "$f" ] && echo "$f" && break; done)
+            [ -n "$JF" ] || JF=$(git show --pretty="" --name-only HEAD -- 'jobs/*.json' 2>/dev/null | while read -r f; do [ -f "$f" ] && echo "$f" && break; done)
             [ -n "$JF" ] || JF=$(ls -t jobs/*.json | head -n 1)
             JOB_ID=$(basename "$JF" .json)
             cp "$JF" job.json
