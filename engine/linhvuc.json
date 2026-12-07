@@ -18,5 +18,38 @@
   "hotline": "",
   "kho": "kho_moxethietbi",
   "hashtag": "#moxethietbi #khoahoc #kienthuc #suthatthuvi"
+ },
+ "bongda": {
+  "ten": "Chuyện Bóng Đá Việt",
+  "slogan": "Những khoảnh khắc lịch sử bóng đá Việt Nam",
+  "icon": "⚽",
+  "nganh": "lịch sử, chiến thuật và câu chuyện hậu trường bóng đá Việt Nam",
+  "khach": "người yêu bóng đá Việt Nam",
+  "but": "",
+  "hotline": "",
+  "kho": "kho_bongda",
+  "hashtag": "#chuyenbongdaviet #bongdavietnam #bongda #lichsubongda"
+ },
+ "bongdaviet": {
+  "ten": "Chuyện Bóng Đá Việt",
+  "slogan": "Những khoảnh khắc lịch sử bóng đá Việt Nam",
+  "icon": "⚽",
+  "nganh": "lịch sử, chiến thuật và câu chuyện hậu trường bóng đá Việt Nam",
+  "khach": "người yêu bóng đá Việt Nam",
+  "but": "",
+  "hotline": "",
+  "kho": "kho_bongda",
+  "hashtag": "#chuyenbongdaviet #bongdavietnam #bongda #lichsubongda"
+ },
+ "bong_da_vi": {
+  "ten": "Chuyện Bóng Đá Việt",
+  "slogan": "Những khoảnh khắc lịch sử bóng đá Việt Nam",
+  "icon": "⚽",
+  "nganh": "lịch sử, chiến thuật và câu chuyện hậu trường bóng đá Việt Nam",
+  "khach": "người yêu bóng đá Việt Nam",
+  "but": "",
+  "hotline": "",
+  "kho": "kho_bongda",
+  "hashtag": "#chuyenbongdaviet #bongdavietnam #bongda #lichsubongda"
  }
 }

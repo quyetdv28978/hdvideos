@@ -31,6 +31,18 @@ def log(msg, frac=None):
     print('>> %s%s' % (msg, pct), flush=True)
 
 
+def _resolve_input_path(p, job_dir):
+    if not p:
+        return ''
+    if os.path.isabs(p) and os.path.exists(p):
+        return p
+    for base in (job_dir, HERE):
+        cand = os.path.join(base, p)
+        if os.path.exists(cand):
+            return cand
+    return os.path.join(job_dir, p)
+
+
 def main():
     job_file, out_dir = sys.argv[1], sys.argv[2]
     os.makedirs(out_dir, exist_ok=True)
@@ -129,9 +141,20 @@ def main():
             gender = 'chi'
     if voice == 'clone' and re.search(r'(^|_)(chi|nu|co|nu_)', os.path.splitext(clone)[0]):
         gender = 'chi'
-    opts['character'] = gender if character == 'auto' else character
+    if lv in ('bongda', 'bongdaviet', 'bong_da_vi') and character == 'auto' and not E.CHAR_LV:
+        opts['character'] = 'none'
+    else:
+        opts['character'] = gender if character == 'auto' else character
+    opts['compressor'] = job.get('compressor', True if lv in ('bongda', 'bongdaviet', 'bong_da_vi') else 'auto')
+    job_dir = os.path.dirname(os.path.abspath(job_file))
 
-    if voice == 'clone' and clone_src and os.path.exists(clone_src):
+    if voice == 'wav' or job.get('wav_files') or job.get('wav_path') or job.get('wav'):
+        opts['voice'] = 'wav'
+        if job.get('wav_files'):
+            opts['wav_files'] = [_resolve_input_path(p, job_dir) for p in job['wav_files']]
+        else:
+            opts['wav_path'] = _resolve_input_path(job.get('wav_path') or job.get('wav'), job_dir)
+    elif voice == 'clone' and clone_src and os.path.exists(clone_src):
         ref = os.path.join(out_dir, 'giong_mau.wav')
         E.run_ff(['-i', clone_src, '-ac', '1', '-ar', '24000', '-t', '20', ref])
         opts['voice'] = 'vieneu'
@@ -170,12 +193,17 @@ def main():
             opts['voice'] = 'hoaimy' if gender == 'chi' else 'namminh'
             E.render(job.get('script', ''), opts, log)
             used = opts['voice']
-        if used == 'vieneu' and opts.get('vieneu_ref'):
+        if used == 'wav':
+            wav_ref = opts.get('wav_path') or (opts.get('wav_files') or [''])[0]
+            info['voice'] = 'WAV ngoài: ' + (job.get('voice_label') or os.path.basename(str(wav_ref)))
+        elif used == 'vieneu' and opts.get('vieneu_ref'):
             info['voice'] = 'Giọng nhân bản: ' + os.path.splitext(clone)[0].replace('_', ' ')
         elif used == 'vieneu':
             info['voice'] = 'VieNeu: ' + (E.LAST_VIENEU.get('picked') or opts.get('vieneu_voice') or '')
         else:
             info['voice'] = {'namminh': 'Microsoft Nam Minh', 'hoaimy': 'Microsoft Hoài My'}.get(used, used)
+        if getattr(E._amthanh, 'LAST_AUDIO', None):
+            info['audio'] = dict(E._amthanh.LAST_AUDIO)
         if E.LAST_VIENEU.get('voices'):
             info['voices'] = E.LAST_VIENEU['voices']
         info['ok'] = True

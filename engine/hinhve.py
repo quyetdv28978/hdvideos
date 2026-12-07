@@ -1887,6 +1887,88 @@ def _(p):
     p.T('×15 LẦN', 162, 114, 40, RED)
 
 
+# --- Chuyện Bóng Đá Việt: Phút 94 Mỹ Đình — AFF Cup 2008 (#3849 / #3854)
+@scene('sân mỹ đình phút 94', ['san my dinh phut 94', 'dong ho 90 4', 'my dinh 2008'])
+def _(p):
+    # mặt sân Mỹ Đình + vạch giữa sân + vòng cấm
+    p.R(-250, -35, 85, 165, GREEN, LG, 6)
+    p.L([(-82, -35), (-82, 165)], GREEN, 4.5, 1)
+    p.E(-82, 65, 34, 34, GREEN, None, 4.5)
+    p.R(-250, 15, -198, 115, GREEN, None, 4.5)
+    p.R(33, 15, 85, 115, GREEN, None, 4.5)
+    # bảng tỉ số lượt về 0-1 + mũi tên lượt đi 2-1 -> tổng 2-2
+    p.R(-250, -172, 10, -82, INK, WHITE, 6)
+    p.T('VN 0 - 1 TL', -120, -127, 40, RED)
+    p.R(-250, -72, 60, -42, BLUE, LB, 4)
+    p.T('Lượt đi 2-1 · Tổng 2-2', -95, -57, 26, BLUE)
+    # đồng hồ phút 90+4 đỏ rực bên phải
+    p.R(145, -152, 185, -132, INK, LGR, 5)
+    p.E(165, -30, 96, 96, RED, LY, 7)
+    p.E(165, -30, 80, 80, ORANGE, WHITE, 4)
+    p.L([(165, -30), (165, -88)], RED, 6, 1)
+    p.L([(165, -30), (212, -10)], INK, 6, 1)
+    p.T('90+4\'', 165, 22, 42, RED)
+    p.L([(88, 95), (145, 95)], ORANGE, 6, 2)
+    p.L([(124, 80), (148, 95), (124, 110)], ORANGE, 6, 1)
+    p.T('HIỆP PHỤ?', 175, 138, 30, ORANGE)
+
+
+@scene('công vinh đánh đầu ngược', ['cong vinh danh dau nguoc', 'minh phuong da phat', 'ban thang vang 2008'])
+def _(p):
+    # khung thành bên phải + lưới
+    p.R(118, -118, 252, 88, INK, LGR, 7)
+    for gx in (152, 186, 220):
+        p.L([(gx, -116), (gx, 86)], GREY, 3, 1)
+    for gy in (-76, -34, 8, 50):
+        p.L([(120, gy), (250, gy)], GREY, 3, 1)
+    # Minh Phương đá phạt bên trái
+    p.E(-215, -18, 18, 18, INK, SKIN, 5)
+    p.L([(-215, 0), (-218, 56)], RED, 7, 2)
+    p.L([(-218, 56), (-236, 102)], INK, 6, 1)
+    p.L([(-218, 56), (-184, 82)], INK, 6, 2)
+    p.L([(-240, 22), (-190, 14)], RED, 5, 2)
+    # đường bóng đá phạt -> Công Vinh bật cao đánh đầu ngược -> góc cao khung thành
+    p.L([(-185, 72), (-115, -35), (-32, -78)], ORANGE, 6, 3)
+    p.E(-24, -52, 20, 20, INK, SKIN, 5)
+    p.PG([(-42, -32), (-4, -32), (-10, 28), (-46, 28)], RED, LR, 6, 2)
+    p.T('9', -25, -2, 28, RED)
+    p.L([(-40, 28), (-64, 78)], INK, 6, 2)
+    p.L([(-14, 28), (8, 74)], INK, 6, 2)
+    p.L([(-8, -74), (72, -112), (176, -74)], RED, 7, 3)
+    p.L([(152, -92), (179, -73), (150, -60)], RED, 6, 1)
+    p.E(192, -68, 20, 20, INK, WHITE, 6)
+    p.DOT(192, -68, 6, INK)
+    # bảng tỉ số đổi 1-1 · tổng 3-2
+    p.R(-195, 114, 215, 178, RED, LY, 6)
+    p.T('1 - 1  ·  TỔNG 3 - 2!', 10, 146, 40, RED)
+
+
+@scene('cúp vàng mỹ đình', ['cup vang my dinh', 'vo dich aff cup 2008', '49 nam cho doi'])
+def _(p):
+    # khán đài Mỹ Đình vỡ òa phía sau
+    p.ARC(0, 75, 250, 195, 195, 345, BLUE, 5)
+    p.ARC(0, 95, 215, 160, 198, 342, TEAL, 4.5)
+    for ax in (-185, -140, -95, 95, 140, 185):
+        ay = 18 - int(0.0018 * ax * ax)
+        p.DOT(ax, ay, 7, ORANGE if abs(ax) % 2 else RED)
+        p.L([(ax - 10, ay - 16), (ax, ay - 4), (ax + 10, ay - 16)], INK, 3.5, 1)
+    # cúp vàng AFF Cup ở trung tâm
+    p.PG([(-58, -118), (58, -118), (40, -18), (-40, -18)], ORANGE, LY, 7, 2)
+    p.ARC(-56, -72, 28, 34, 95, 265, ORANGE, 6)
+    p.ARC(56, -72, 28, 34, -85, 85, ORANGE, 6)
+    p.R(-16, -18, 16, 28, ORANGE, LO, 6)
+    p.R(-52, 28, 52, 62, BROWN, LO, 6)
+    p.T('#1', 0, -68, 44, RED)
+    for sx, sy in ((-92, -142), (0, -162), (92, -142)):
+        p.L([(sx - 12, sy), (sx + 12, sy)], YEL, 5, 1)
+        p.L([(sx, sy - 12), (sx, sy + 12)], YEL, 5, 1)
+    # hai nhãn 49 NĂM & LẦN ĐẦU TIÊN
+    p.R(-252, 92, -22, 162, BLUE, LB, 6)
+    p.T('49 NĂM', -137, 127, 38, BLUE)
+    p.R(12, 92, 255, 162, RED, LY, 6)
+    p.T('LẦN ĐẦU TIÊN', 134, 127, 34, RED)
+
+
 NAMES = [r[0] for r in _RAW]
 
 

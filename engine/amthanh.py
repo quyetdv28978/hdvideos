@@ -157,19 +157,49 @@ def place(track, clip, t, sr, gain):
     track[s:e] += clip[:e - s] * gain
 
 
-def loudnorm(ffmpeg, src, dst, lufs=-14.0, tp=-2.0):
-    """Chuẩn âm lượng hai lượt (đo rồi chỉnh TP=-2.0 bù overshoot AAC để đầu ra MP4 luôn <= -1.0 dBTP) → 48 kHz stereo."""
+VOICE_COMPRESSOR_FILTER = 'acompressor=threshold=-18dB:ratio=3:attack=5:release=50:makeup=2'
+AUTO_COMPRESSOR_CREST_DB = 15.5
+AUTO_COMPRESSOR_MIN_OUTPUT_I_LUFS = -14.9
+LAST_AUDIO = {}
+
+
+def _probe_loudnorm(ffmpeg, src, lufs, tp, pre_af=None):
+    af = f'loudnorm=I={lufs}:TP={tp}:LRA=11:print_format=json'
+    if pre_af:
+        af = f'{pre_af},{af}'
+    r = subprocess.run([ffmpeg, '-hide_banner', '-nostats', '-i', src, '-af', af, '-f', 'null', '-'],
+                       capture_output=True, text=True, timeout=180)
+    m = re.findall(r'\{[^{}]*"input_i"[^{}]*\}', r.stderr)
+    if not m:
+        return None
+    j = json.loads(m[-1])
+    return None if j.get('input_i') in ('-inf', 'inf', None) else j
+
+
+def loudnorm(ffmpeg, src, dst, lufs=-14.0, tp=-2.0, compress='auto'):
+    """Chuẩn âm lượng hai lượt (−14 LUFS, TP=-2.0 bù overshoot AAC để MP4 <= -1.0 dBTP) + auto-compressor #3323 khi crest > 15.5 dB."""
+    LAST_AUDIO.clear()
     try:
-        r = subprocess.run([ffmpeg, '-hide_banner', '-nostats', '-i', src, '-af', f'loudnorm=I={lufs}:TP={tp}:LRA=11:print_format=json',
-                            '-f', 'null', '-'], capture_output=True, text=True, timeout=180)
-        j = json.loads(re.findall(r'\{[^{}]*"input_i"[^{}]*\}', r.stderr)[-1])
-        if j.get('input_i') in ('-inf', 'inf', None):
+        pre_af = VOICE_COMPRESSOR_FILTER if compress is True else (compress if isinstance(compress, str) and compress != 'auto' else None)
+        j = _probe_loudnorm(ffmpeg, src, lufs, tp, pre_af=pre_af)
+        if not j:
             return False
-        af = (f"loudnorm=I={lufs}:TP={tp}:LRA=11:measured_I={j['input_i']}:measured_TP={j['input_tp']}:"
+        raw_i, raw_tp = float(j['input_i']), float(j['input_tp'])
+        crest_db = raw_tp - raw_i
+        out_i = float(j.get('output_i', lufs))
+        if compress == 'auto' and (crest_db > AUTO_COMPRESSOR_CREST_DB or out_i < min(AUTO_COMPRESSOR_MIN_OUTPUT_I_LUFS, lufs - 0.9)):
+            pre_af = VOICE_COMPRESSOR_FILTER
+            j = _probe_loudnorm(ffmpeg, src, lufs, tp, pre_af=pre_af) or j
+        ln = (f"loudnorm=I={lufs}:TP={tp}:LRA=11:measured_I={j['input_i']}:measured_TP={j['input_tp']}:"
               f"measured_LRA={j['input_lra']}:measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true")
+        af = f'{pre_af},{ln}' if pre_af else ln
         r2 = subprocess.run([ffmpeg, '-y', '-hide_banner', '-loglevel', 'error', '-i', src, '-af', af, '-ar', '48000', '-ac', '2', dst],
                             capture_output=True, text=True, timeout=180)
-        return r2.returncode == 0
+        if r2.returncode == 0:
+            LAST_AUDIO.update(compressor=bool(pre_af), pre_filter=pre_af or '', raw_i_lufs=round(raw_i, 2),
+                              raw_tp_dbtp=round(raw_tp, 2), raw_crest_db=round(crest_db, 2))
+            return True
+        return False
     except Exception as e:  # noqa: BLE001
         print('Chuẩn âm lượng lỗi, dùng bản thường:', e)
         return False

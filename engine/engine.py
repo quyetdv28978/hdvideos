@@ -2494,6 +2494,62 @@ def wav_dur(p):
         return w.getnframes() / w.getframerate()
 
 
+def _load_wav_input(wav_src, scenes, idx, tmp, tempo=1.0):
+    """Cổng nhận WAV bên ngoài (vd VieNeu v3 Turbo Minh Quân): nhận list file theo cảnh, thư mục WAV, hoặc 1 file WAV tổng."""
+    if not idx:
+        return {}
+    if isinstance(wav_src, str) and os.path.isdir(wav_src):
+        wav_src = sorted(os.path.join(wav_src, f) for f in os.listdir(wav_src)
+                         if f.lower().endswith(('.wav', '.mp3', '.m4a', '.flac')))
+    if isinstance(wav_src, (list, tuple)):
+        files = [p for p in wav_src if p]
+        if len(files) == 1 and len(idx) > 1:
+            return _load_wav_input(files[0], scenes, idx, tmp, tempo)
+        pairs = [(i, files[i]) for i in idx] if len(files) == len(scenes) else (
+            list(zip(idx, files)) if len(files) == len(idx) else None)
+        if pairs is None:
+            raise VideoError('Số file WAV (%d) không khớp số cảnh có lời (%d).' % (len(files), len(idx)))
+        got = {}
+        for i, src in pairs:
+            if not os.path.isfile(src):
+                raise VideoError('Không tìm thấy file WAV: %s' % src)
+            wv = os.path.join(tmp, 'v%d.wav' % i)
+            to_wav(src, wv, tempo)
+            got[i] = wv
+        return got
+    if not wav_src or not isinstance(wav_src, str) or not os.path.isfile(wav_src):
+        raise VideoError('Không tìm thấy file WAV đầu vào: %s' % (wav_src or ''))
+    full = os.path.join(tmp, 'v_full.wav')
+    to_wav(wav_src, full, tempo)
+    if len(idx) == 1:
+        return {idx[0]: full}
+    with wave.open(full) as w_in:
+        sr, ch, nfr = w_in.getframerate(), w_in.getnchannels(), w_in.getnframes()
+        arr = np.frombuffer(w_in.readframes(nfr), dtype=np.int16).reshape(-1, ch)
+    hop = max(1, sr // 100)
+    m = max(1, len(arr) // hop)
+    rms = np.sqrt(np.mean(arr[:m * hop].astype(np.float32).reshape(m, hop, ch) ** 2, axis=(1, 2)))
+    env = np.convolve(rms, np.ones(12, dtype=np.float32) / 12.0, mode='same')
+    weights = [max(1, len(clean_say(' '.join(scenes[i]['say'])))) for i in idx]
+    tot_w, sil = float(sum(weights)), max(120.0, float(np.percentile(env, 20)) * 1.35)
+    cuts, prev = [0], 0
+    for b in range(1, len(idx)):
+        exp, win = int(round(m * sum(weights[:b]) / tot_w)), max(150, int(m * 0.14))
+        lo, hi = max(prev + 40, exp - win), min(m - (len(idx) - b) * 40, exp + win)
+        dist = np.abs(np.arange(lo, hi + 1) - exp) * (sil * 0.15 / max(1, win)) if hi > lo else None
+        cut = (lo + int(np.argmin(np.maximum(0.0, env[lo:hi + 1] - sil) + dist))) if hi > lo else min(m - 1, max(prev + 1, exp))
+        cuts.append(cut); prev = cut
+    cuts.append(m)
+    got = {}
+    for i, h0, h1 in zip(idx, cuts[:-1], cuts[1:]):
+        wv = os.path.join(tmp, 'v%d.wav' % i)
+        with wave.open(wv, 'wb') as w_out:
+            w_out.setnchannels(ch); w_out.setsampwidth(2); w_out.setframerate(sr)
+            w_out.writeframes(arr[h0 * hop:(len(arr) if h1 >= m else h1 * hop)].tobytes())
+        got[i] = wv
+    return got
+
+
 # ------------------------------------------------------------------ tiếng bút / tiếng lau bảng
 def _smooth(x, k):
     return np.convolve(x, np.ones(k, dtype=np.float32) / k, mode='same')
@@ -3850,7 +3906,16 @@ def render(script_text, opts, progress=lambda msg, frac: None):
     try:
         voice = opts.get('voice', 'hoaimy')
         durs, wavs = [], []
-        if voice == 'vieneu':
+        if voice == 'wav' or opts.get('wav_files') or opts.get('wav_path'):
+            idx = [i for i, sc in enumerate(scenes) if ' '.join(sc['say']).strip()]
+            progress('Đang nạp giọng đọc WAV ngoài...', 0.12)
+            tempo = 1 + int(opts.get('rate', 0)) / 100.0
+            got = _load_wav_input(opts.get('wav_files') or opts.get('wav_path'), scenes, idx, tmp, tempo)
+            for i in range(len(scenes)):
+                wavs.append(got.get(i))
+                durs.append(wav_dur(got[i]) if i in got else None)
+            voice = '_done'
+        elif voice == 'vieneu':
             idx = [i for i, sc in enumerate(scenes) if ' '.join(sc['say']).strip()]
             raws = [os.path.join(tmp, 'r%d.wav' % i) for i in idx]
             vieneu_run({'texts': [clean_say(' '.join(scenes[i]['say'])) for i in idx], 'outs': raws,
@@ -3955,7 +4020,8 @@ def render(script_text, opts, progress=lambda msg, frac: None):
                     '-map', '[a]', '-ar', '48000', '-ac', '2', mixed])
             audio_src = mixed
         norm_wav = os.path.join(tmp, 'audio_norm.wav')
-        if _amthanh.loudnorm(ffmpeg_exe(), audio_src, norm_wav, lufs=-14.0, tp=-2.0):
+        if _amthanh.loudnorm(ffmpeg_exe(), audio_src, norm_wav, lufs=-14.0, tp=-2.0,
+                             compress=opts.get('compressor', 'auto')):
             audio_src = norm_wav
         run_ff(['-i', joined, '-i', audio_src, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac',
                 '-b:a', '256k', '-ar', '48000', '-ac', '2', '-shortest', '-movflags', '+faststart', tmp_out])

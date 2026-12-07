@@ -23,22 +23,6 @@ def _sentence(t):
     return t[:1].upper() + t[1:]
 
 
-TAGS = [
-    (('han quoc', ' han ', 'topik', 'tieng han', 'd4', 'd2'), ['#duhochanquoc', '#hanquoc']),
-    (('dai loan',), ['#duhocdailoan', '#dailoan']),
-    (('visa',), ['#visaduhoc']),
-    (('hoc bong',), ['#hocbong']),
-    (('lam them', 'vua hoc vua lam'), ['#vuahocvualam']),
-    (('chi phi', 'hoc phi'), ['#chiphiduhoc']),
-    (('tieng han', 'topik'), ['#tienghan']),
-    (('tieng trung', 'tocfl'), ['#tiengtrung']),
-    (('tuyen sinh', 'ky thang'), ['#tuyensinh']),
-    (('ho so',), ['#hosoduhoc']),
-    (('chon truong', 'chon nganh'), ['#chontruong', '#huongnghiep']),
-    (('phu huynh',), ['#phuhuynh']),
-]
-
-
 def _tag(s):
     return '#' + re.sub(r'[^a-z0-9]', '', _norm(s))
 
@@ -77,7 +61,7 @@ def make_posts(script, name='', hotline='', credit='', fmt='doc', brand=None):
         if t.lower() not in tags:
             tags.append(t.lower())
     sign = (brand.get('ten') or '') + ((' – ' + brand['slogan']) if brand.get('slogan') else '')
-    icon = '🔧'
+    icon = brand.get('icon') or '🔧'
     hl = ('📞 Hotline/Zalo: ' + hotline.strip()) if (hotline or '').strip() else ''
     cr = ('\n\n🎵 ' + credit) if credit else ''
 
