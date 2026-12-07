@@ -874,10 +874,11 @@ KHO_LV = None   # thư mục kho riêng của lĩnh vực khác (vd assets/kho_n
 
 
 def _kho_chung():
-    """Tên file trong kho du học dùng chung được cho mọi lĩnh vực (assets/kho/_chung.json)."""
+    """Tên file trong kho du học dùng chung được cho mọi lĩnh vực (assets/kho/_chung.json), loại bỏ nhân vật tư vấn viên."""
     try:
         with open(os.path.join(KHO_DIR, '_chung.json'), encoding='utf-8') as f:
-            return set(json.load(f))
+            items = set(json.load(f))
+        return {x for x in items if not x.startswith(('tu_van', 'phu_huynh', 'gia_dinh'))}
     except Exception:
         return set()
 
@@ -3718,18 +3719,26 @@ def preview_scenes(script_text, opts, out_dir):
     return {'simple': simple, 'scenes': info}
 
 
-def _cover_image(scenes):
-    """Hình kho đầu tiên trong video (ưu tiên cảnh mở đầu) để làm ảnh bìa."""
+def _cover_visual(scenes):
+    """Hình minh hoạ cho ảnh bìa: ưu tiên hình Kho hoặc hình vẽ vector (_hv) của cảnh mở đầu."""
     for sc in scenes:
         for _, tg in sc.get('lines', []):
             n = tag_icon(tg)
-            if n and kho_has(n):
-                return kho_index()[norm(n)]
-    if scenes:
+            if not n:
+                continue
+            if kho_has(n):
+                return Image.open(kho_index()[norm(n)]).convert('RGBA')
+            if _hv.has(n):
+                cv = Image.new('RGBA', (960, 760), (0, 0, 0, 0))
+                for it in _hv.draw(n, 480, 380, 560, None, 7):
+                    it.draw(cv, 1.0)
+                bb = cv.getbbox()
+                return cv.crop(bb) if bb else None
+    if scenes and not any(tag_icon(tg) for _, tg in scenes[0].get('lines', [])):
         t = ' '.join(x for x, _ in scenes[0].get('lines', []))
         n = pick_icon(t, ' '.join(scenes[0].get('say') or []))
         if n and kho_has(n):
-            return kho_index()[norm(n)]
+            return Image.open(kho_index()[norm(n)]).convert('RGBA')
     return None
 
 
@@ -3758,9 +3767,9 @@ def make_cover(scenes, opts, path):
     im = make_paper(opts.get('bg', 'trang')).convert('RGBA')
     d = ImageDraw.Draw(im)
     wide = bool(LAY.get('wide'))
-    pic_path = _cover_image(scenes)
-    maxw = W * (0.5 if wide and pic_path else 0.88)
-    area_h = (H * 0.62 if wide else H * 0.36) if pic_path else H * 0.6
+    raw_pic = _cover_visual(scenes)
+    maxw = W * (0.5 if wide and raw_pic else 0.88)
+    area_h = (H * 0.62 if wide else H * 0.36) if raw_pic else H * 0.6
     size = int(min(W, H) * (0.15 if not wide else 0.13))
     while True:                                  # ngắt dòng + giảm cỡ chữ cho vừa
         f = font(size); lines, cur = [], []
@@ -3777,8 +3786,8 @@ def make_cover(scenes, opts, path):
         size -= 4
     total_h = len(lines) * lh
     pic = None
-    if pic_path:
-        pic = Image.open(pic_path).convert('RGBA')
+    if raw_pic:
+        pic = raw_pic
         bw, bh = (W * 0.4, H * 0.72) if wide else (W * 0.86, H * 0.86 - total_h - H * 0.16)
         k = min(bw / pic.width, bh / pic.height)
         pic = pic.resize((max(1, int(pic.width * k)), max(1, int(pic.height * k))), Image.LANCZOS) if k > 0 else None

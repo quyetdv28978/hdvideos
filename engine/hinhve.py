@@ -1795,6 +1795,98 @@ def _(p):
     p.L([(190, 90), (195, 65), (225, 65), (230, 90)], BROWN, 5, 1)
 
 
+# --- Mổ Xẻ Thiết Bị: Quạt không cánh (Dyson Air Multiplier)
+@scene('quạt không cánh', ['quat khong canh', 'dyson air multiplier'])
+def _(p):
+    p.E(-45, -52, 86, 108, BLUE, LB, 7)
+    p.E(-45, -52, 58, 80, BLUE, WHITE, 6)
+    p.R(-63, 54, -27, 76, INK, LGR, 5)
+    p.R(-92, 76, 2, 182, INK, LGR, 6)
+    p.E(-45, 98, 9, 9, BLUE, LB, 4)
+    for ry in (128, 146, 164):
+        for rx in (-72, -54, -36, -18):
+            p.DOT(rx, ry, 3.2, GREY)
+    for wy, col, w_ in ((-92, TEAL, 6), (-52, BLUE, 7), (-12, TEAL, 6)):
+        p.L([(52, wy), (132, wy - (6 if wy < -52 else -6 if wy > -52 else 0)), (215, wy)], col, w_, 3)
+        p.L([(192, wy - 15), (218, wy), (192, wy + 15)], col, w_, 1)
+    p.L([(145, 134), (18, 134)], ORANGE, 7, 2)
+    p.L([(44, 118), (16, 134), (44, 150)], ORANGE, 7, 1)
+    p.T('ĐẾ?', 196, 134, 42, ORANGE)
+
+
+@scene('tuốc bin đế quạt', ['tuoc bin de quat', 'canh quat trong de', 'lo li ti quanh de'])
+def _(p):
+    p.ARC(0, -172, 116, 72, 18, 162, BLUE, 6)
+    p.ARC(0, -172, 78, 46, 18, 162, BLUE, 5)
+    p.R(-112, -88, 112, 178, INK, LGR, 6)
+    p.R(-82, -56, 82, 112, GREY, WHITE, 4)
+    p.E(0, 28, 60, 60, ORANGE, LO, 5)
+    for k in range(9):
+        a = k * 2 * math.pi / 9
+        p.L([(15 * math.cos(a), 28 + 15 * math.sin(a)),
+             (37 * math.cos(a + 0.36), 28 + 37 * math.sin(a + 0.36)),
+             (55 * math.cos(a + 0.68), 28 + 55 * math.sin(a + 0.68))], RED, 4.5, 2)
+    p.E(0, 28, 15, 15, INK, YEL, 5)
+    for sx in (-1, 1):
+        for ry in (128, 146, 164):
+            p.DOT(sx * 96, ry, 3.5, INK)
+            p.DOT(sx * 84, ry, 3.5, INK)
+        for ay in (134, 158):
+            p.L([(sx * 224, ay), (sx * 122, ay)], TEAL, 6, 2)
+            p.L([(sx * 146, ay - 13), (sx * 120, ay), (sx * 146, ay + 13)], TEAL, 6, 1)
+        p.L([(sx * 44, -34), (sx * 90, -124)], BLUE, 7, 2)
+        p.L([(sx * 68, -108), (sx * 92, -126), (sx * 98, -96)], BLUE, 7, 1)
+
+
+@scene('khe hẹp vành trong', ['khe hep vanh trong', 'khe hep mot mi li met'])
+def _(p):
+    pts_chan = [(-185, 145), (-185, -95), (-95, -135), (-32, -85), (-32, -38),
+                (-68, -58), (-125, -45), (-125, 145)]
+    p.PG(pts_chan, INK, LB, 6, 2)
+    p.PG([(-32, -22), (115, 12), (115, 42), (-32, 42)], INK, LGR, 6, 2)
+    p.E(-30, -30, 24, 24, RED, None, 5)
+    p.L([(38, -92), (-12, -48)], RED, 5, 1)
+    p.T('~1 mm', 96, -106, 44, RED)
+    p.L([(-155, 115), (-155, -20), (-95, -75), (-36, -34)], BLUE, 6, 3)
+    for dy, c_ in ((-30, BLUE), (-12, TEAL)):
+        p.L([(-22, dy), (95, dy + 22), (218, dy + 28)], c_, 7, 2)
+        p.L([(192, dy + 12), (220, dy + 28), (192, dy + 44)], c_, 7, 1)
+
+
+@scene('hiệu ứng coanda', ['hieu ung coanda', 'mat cat canh may bay'])
+def _(p):
+    wing = [(-185, 22), (-175, -18), (-135, -38), (-55, -34), (45, -8), (155, 28),
+            (45, 42), (-95, 46), (-165, 40)]
+    p.PG(wing, INK, LGR, 6, 2)
+    p.DOT(-145, -36, 5, RED)
+    for off, col in ((0, BLUE), (-20, TEAL), (-40, BLUE)):
+        pts = [(-140, -44 + off), (-55, -46 + off), (48, -22 + off), (158, 12 + off), (232, 16 + off)]
+        p.L(pts, col, 6.5 if off == 0 else 5.5, 2)
+        ey = 16 + off
+        p.L([(208, ey - 14), (235, ey), (208, ey + 14)], col, 6, 1)
+    p.T('Coandă', 52, -112, 46, BLUE)
+    p.T('Mặt cắt cánh máy bay', -12, 115, 34, GREY)
+
+
+@scene('nhân gió mười lăm lần', ['nhan gio muoi lam lan', 'gap muoi lam lan'])
+def _(p):
+    p.R(-64, -155, -18, -112, INK, LGR, 5)
+    p.R(-64, 18, -18, 60, INK, LGR, 5)
+    p.R(-68, 60, -14, 175, INK, LGR, 5)
+    for ay in (-72, -24):
+        p.L([(-235, ay), (-76, ay)], TEAL, 6, 2)
+        p.L([(-100, ay - 13), (-74, ay), (-100, ay + 13)], TEAL, 6, 1)
+    p.L([(-125, -185), (-45, -165), (28, -98)], ORANGE, 5.5, 3)
+    p.L([(4, -108), (30, -96), (14, -122)], ORANGE, 5.5, 1)
+    p.L([(-125, 98), (-35, 78), (28, 6)], ORANGE, 5.5, 3)
+    p.L([(12, 28), (30, 4), (4, 14)], ORANGE, 5.5, 1)
+    for wy in (-96, -62, -28, 6):
+        p.L([(0, wy), (225, wy)], BLUE, 7.5, 2)
+        p.L([(198, wy - 15), (228, wy), (198, wy + 15)], BLUE, 7.5, 1)
+    p.R(82, 74, 242, 152, RED, LY, 6)
+    p.T('×15 LẦN', 162, 114, 40, RED)
+
+
 NAMES = [r[0] for r in _RAW]
 
 

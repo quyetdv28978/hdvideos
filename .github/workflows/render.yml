@@ -87,7 +87,8 @@ jobs:
             JOB_ID="$INPUT_JOB_ID"
             printf '%s' "$JOB" > job.json
           else
-            JF=$(ls -t jobs/*.json | head -n 1)
+            JF=$(git diff-tree --no-commit-id --name-only -r HEAD -- 'jobs/*.json' | while read -r f; do [ -f "$f" ] && echo "$f" && break; done)
+            [ -n "$JF" ] || JF=$(ls -t jobs/*.json | head -n 1)
             JOB_ID=$(basename "$JF" .json)
             cp "$JF" job.json
           fi
